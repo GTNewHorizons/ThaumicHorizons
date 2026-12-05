@@ -29,6 +29,7 @@ public class BlockPortalTH extends BlockBreakable {
 
     public BlockPortalTH() {
         super("portal", ThaumicHorizons.portal, false);
+        this.setBlockName("ThaumicHorizons_portal");
         this.setTickRandomly(true);
         this.setBlockUnbreakable();
     }
