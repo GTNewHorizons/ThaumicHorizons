@@ -429,7 +429,7 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
                 this.myEssentia = new AspectList();
                 return;
             }
-            if (this.getEntityContained() == null && this.myEssentia.getAmount(Aspect.LIFE) >= 4) {
+            if (this.getEntityContained() == null && this.progress <= 0 && this.hasAllDemandedEssentia()) {
                 if (this.sample.getItem() == ThaumicHorizons.itemSyringeBloodSample) {
                     this.setEntityContained(
                             (EntityLivingBase) EntityList.createEntityFromNBT(
@@ -536,6 +536,18 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
             }
         }
         return null;
+    }
+
+    private boolean hasAllDemandedEssentia() {
+        if (this.essentiaDemanded.size() == 0) {
+            return false;
+        }
+        for (final Aspect asp : this.essentiaDemanded.getAspects()) {
+            if (asp != null && this.myEssentia.getAmount(asp) < this.essentiaDemanded.getAmount(asp)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     boolean needsEssentia() {
