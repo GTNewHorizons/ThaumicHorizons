@@ -43,6 +43,7 @@ import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
+import net.minecraftforge.event.entity.player.AttackEntityEvent;
 import net.minecraftforge.event.entity.player.EntityInteractEvent;
 import net.minecraftforge.event.entity.player.PlayerDropsEvent;
 
@@ -61,6 +62,7 @@ import com.kentington.thaumichorizons.common.entities.ai.EntityAISitTH;
 import com.kentington.thaumichorizons.common.entities.ai.EntityAIWanderTH;
 import com.kentington.thaumichorizons.common.items.ItemAmuletMirror;
 import com.kentington.thaumichorizons.common.items.ItemFocusContainment;
+import com.kentington.thaumichorizons.common.items.ItemGolemBellTH;
 import com.kentington.thaumichorizons.common.lib.networking.PacketFXContainment;
 import com.kentington.thaumichorizons.common.lib.networking.PacketHandler;
 import com.kentington.thaumichorizons.common.lib.networking.PacketPlayerInfusionSync;
@@ -86,6 +88,7 @@ import thaumcraft.common.config.ConfigItems;
 import thaumcraft.common.entities.EntityAspectOrb;
 import thaumcraft.common.entities.EntityFollowingItem;
 import thaumcraft.common.entities.EntityPermanentItem;
+import thaumcraft.common.entities.golems.ItemGolemBell;
 import thaumcraft.common.items.relics.ItemHandMirror;
 import thaumcraft.common.lib.network.fx.PacketFXShield;
 import thaumcraft.common.lib.utils.EntityUtils;
@@ -1021,6 +1024,18 @@ public class EventHandlerEntity {
                     }
                 }
             }
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public void onAttackEntity(final AttackEntityEvent event) {
+        if (!(event.target instanceof EntityGolemTH golem) || golem.isDead) {
+            return;
+        }
+        final ItemStack held = event.entityPlayer.getCurrentEquippedItem();
+        if (held != null && held.getItem() instanceof ItemGolemBell) {
+            ItemGolemBellTH.pickupGolemTH(event.entityPlayer, golem);
+            event.setCanceled(true);
         }
     }
 }

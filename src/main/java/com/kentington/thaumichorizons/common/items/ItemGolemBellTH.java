@@ -188,72 +188,76 @@ public class ItemGolemBellTH extends ItemGolemBell {
             if (!(entity instanceof final EntityGolemTH golem) || entity.isDead) {
                 return false;
             }
-            if (entity.worldObj.isRemote && entity instanceof EntityLiving) {
-                ((EntityLiving) entity).spawnExplosionParticle();
-                return false;
-            }
-            if (golem.getCore() == -1) {
-                golem.ticksAlive = 0;
-                return true;
-            }
-            final int type2 = golem.type.ordinal();
-            final String deco2 = golem.decoration;
-            final byte core2 = golem.getCore();
-            final byte[] upgrades2 = golem.upgrades;
-            final int[] blockData = new int[2];
-            final int n = 0;
-            final Block blocky = golem.blocky;
-            blockData[n] = Block.getIdFromBlock(golem.blocky);
-            blockData[1] = golem.md;
-            final boolean advanced2 = golem.advanced;
-            final ItemStack dropped3 = new ItemStack(ThaumicHorizons.itemGolemPlacer, 1, type2);
-            if (advanced2) {
-                dropped3.setTagInfo("advanced", new NBTTagByte((byte) 1));
-            }
-            if (player.isSneaking()) {
-                if (core2 > -1) {
-                    entity.entityDropItem(new ItemStack(ConfigItems.itemGolemCore, 1, core2), 0.5f);
-                }
-                for (final byte b2 : upgrades2) {
-                    if (b2 > -1 && entity.worldObj.rand.nextBoolean()) {
-                        entity.entityDropItem(new ItemStack(ConfigItems.itemGolemUpgrade, 1, b2), 0.5f);
-                    }
-                }
-                golem.die();
-                return true;
-            }
-            if (((EntityGolemBase) entity).hasCustomNameTag()) {
-                dropped3.setStackDisplayName(((EntityGolemBase) entity).getCustomNameTag());
-            }
-            if (deco2.length() > 0) {
-                dropped3.setTagInfo("deco", new NBTTagString(deco2));
-            }
-            if (core2 > -1) {
-                dropped3.setTagInfo("core", new NBTTagByte(core2));
-            }
-            dropped3.setTagInfo("upgrades", new NBTTagByteArray(upgrades2));
-            dropped3.setTagInfo("block", new NBTTagIntArray(blockData));
-            dropped3.stackTagCompound.setBoolean("berserk", golem.berserk);
-            dropped3.stackTagCompound.setBoolean("explosive", golem.kaboom);
-            final ArrayList<Marker> markers2 = ((EntityGolemBase) entity).getMarkers();
-            final NBTTagList tl2 = new NBTTagList();
-            for (final Marker i : markers2) {
-                final NBTTagCompound nbtc2 = new NBTTagCompound();
-                nbtc2.setInteger("x", i.x);
-                nbtc2.setInteger("y", i.y);
-                nbtc2.setInteger("z", i.z);
-                nbtc2.setInteger("dim", i.dim);
-                nbtc2.setByte("side", i.side);
-                nbtc2.setByte("color", i.color);
-                tl2.appendTag(nbtc2);
-            }
-            dropped3.setTagInfo("markers", tl2);
-            dropped3.setTagInfo("Inventory", ((EntityGolemBase) entity).inventory.writeToNBT(new NBTTagList()));
-            entity.entityDropItem(dropped3, 0.5f);
-            ((EntityGolemBase) entity).dropStuff();
-            entity.worldObj.playSoundAtEntity(entity, "thaumcraft:zap", 0.5f, 1.0f);
-            entity.setDead();
+            return pickupGolemTH(player, golem);
+        }
+    }
+
+    public static boolean pickupGolemTH(final EntityPlayer player, final EntityGolemTH golem) {
+        if (golem.isDead) {
+            return false;
+        }
+        if (golem.worldObj.isRemote) {
+            golem.spawnExplosionParticle();
+            return false;
+        }
+        if (golem.getCore() == -1) {
+            golem.ticksAlive = 0;
             return true;
         }
+        final int type2 = golem.type.ordinal();
+        final String deco2 = golem.decoration;
+        final byte core2 = golem.getCore();
+        final byte[] upgrades2 = golem.upgrades;
+        final int[] blockData = new int[] { Block.getIdFromBlock(golem.blocky), golem.md };
+        final boolean advanced2 = golem.advanced;
+        final ItemStack dropped3 = new ItemStack(ThaumicHorizons.itemGolemPlacer, 1, type2);
+        if (advanced2) {
+            dropped3.setTagInfo("advanced", new NBTTagByte((byte) 1));
+        }
+        if (player.isSneaking()) {
+            if (core2 > -1) {
+                golem.entityDropItem(new ItemStack(ConfigItems.itemGolemCore, 1, core2), 0.5f);
+            }
+            for (final byte b2 : upgrades2) {
+                if (b2 > -1 && golem.worldObj.rand.nextBoolean()) {
+                    golem.entityDropItem(new ItemStack(ConfigItems.itemGolemUpgrade, 1, b2), 0.5f);
+                }
+            }
+            golem.dropStuff();
+            golem.die();
+            return true;
+        }
+        if (golem.hasCustomNameTag()) {
+            dropped3.setStackDisplayName(golem.getCustomNameTag());
+        }
+        if (deco2.length() > 0) {
+            dropped3.setTagInfo("deco", new NBTTagString(deco2));
+        }
+        if (core2 > -1) {
+            dropped3.setTagInfo("core", new NBTTagByte(core2));
+        }
+        dropped3.setTagInfo("upgrades", new NBTTagByteArray(upgrades2));
+        dropped3.setTagInfo("block", new NBTTagIntArray(blockData));
+        dropped3.stackTagCompound.setBoolean("berserk", golem.berserk);
+        dropped3.stackTagCompound.setBoolean("explosive", golem.kaboom);
+        final ArrayList<Marker> markers2 = golem.getMarkers();
+        final NBTTagList tl2 = new NBTTagList();
+        for (final Marker i : markers2) {
+            final NBTTagCompound nbtc2 = new NBTTagCompound();
+            nbtc2.setInteger("x", i.x);
+            nbtc2.setInteger("y", i.y);
+            nbtc2.setInteger("z", i.z);
+            nbtc2.setInteger("dim", i.dim);
+            nbtc2.setByte("side", i.side);
+            nbtc2.setByte("color", i.color);
+            tl2.appendTag(nbtc2);
+        }
+        dropped3.setTagInfo("markers", tl2);
+        dropped3.setTagInfo("Inventory", golem.inventory.writeToNBT(new NBTTagList()));
+        golem.entityDropItem(dropped3, 0.5f);
+        golem.dropStuff();
+        golem.worldObj.playSoundAtEntity(golem, "thaumcraft:zap", 0.5f, 1.0f);
+        golem.setDead();
+        return true;
     }
 }

@@ -671,7 +671,6 @@ public class ThaumicHorizons {
         GameRegistry.registerItem(itemGolemPlacer, "golemPlacer");
 
         GameRegistry.registerItem(itemGolemBellTH, "Golemancy Bell TH");
-        ConfigItems.itemGolemBell = itemGolemBellTH;
 
         GameRegistry.registerItem(itemBoatGreatwood, "boatGreatwood");
         GameRegistry.registerItem(itemBoatThaumium, "boatThaumium");
