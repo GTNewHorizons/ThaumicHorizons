@@ -5,9 +5,12 @@
 package com.kentington.thaumichorizons.common.tiles;
 
 import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.util.AxisAlignedBB;
 
 import com.kentington.thaumichorizons.common.ThaumicHorizons;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import thaumcraft.api.TileThaumcraft;
 import thaumcraft.api.aspects.Aspect;
 import thaumcraft.api.aspects.AspectList;
@@ -175,6 +178,21 @@ public class TileVatSlave extends TileThaumcraft implements IAspectContainer {
     @Override
     public boolean doesContainerContain(final AspectList ot) {
         return false;
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
+    public AxisAlignedBB getRenderBoundingBox() {
+        if (this.getBlockMetadata() == 0) {
+            return AxisAlignedBB.getBoundingBox(
+                    this.xCoord - 1,
+                    this.yCoord - 1,
+                    this.zCoord - 1,
+                    this.xCoord + 2,
+                    this.yCoord + 1,
+                    this.zCoord + 2);
+        }
+        return super.getRenderBoundingBox();
     }
 
     @Override
