@@ -5,7 +5,9 @@
 package com.kentington.thaumichorizons.common.items;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 import net.minecraft.block.Block;
 import net.minecraft.block.material.Material;
@@ -26,6 +28,7 @@ import net.minecraft.util.MovingObjectPosition;
 import net.minecraft.util.ResourceLocation;
 import net.minecraft.util.StatCollector;
 import net.minecraft.util.Vec3;
+import net.minecraft.world.Explosion;
 import net.minecraft.world.World;
 import net.minecraft.world.WorldSettings;
 import net.minecraftforge.common.ForgeHooks;
@@ -58,6 +61,7 @@ public class ItemFocusLiquefaction extends ItemFocusBasic {
     static HashMap<String, Integer> lastX;
     static HashMap<String, Integer> lastY;
     static HashMap<String, Integer> lastZ;
+    static HashMap<String, Set<Integer>> smeltedEntities;
 
     public ItemFocusLiquefaction() {
         this.setCreativeTab(ThaumicHorizons.tabTH);
@@ -84,6 +88,8 @@ public class ItemFocusLiquefaction extends ItemFocusBasic {
     @Override
     public ItemStack onFocusRightClick(final ItemStack itemstack, final World world, final EntityPlayer p,
             final MovingObjectPosition mop) {
+        final String pp = (p.worldObj.isRemote ? "SP|" : "MP|") + p.getCommandSenderName();
+        ItemFocusLiquefaction.smeltedEntities.remove(pp);
         p.setItemInUse(itemstack, Integer.MAX_VALUE);
         return itemstack;
     }
@@ -104,9 +110,11 @@ public class ItemFocusLiquefaction extends ItemFocusBasic {
             ItemFocusLiquefaction.lastX.putIfAbsent(playerProfile, 0);
             ItemFocusLiquefaction.lastY.putIfAbsent(playerProfile, 0);
             ItemFocusLiquefaction.lastZ.putIfAbsent(playerProfile, 0);
+            final Set<Integer> smeltedIds = ItemFocusLiquefaction.smeltedEntities
+                    .computeIfAbsent(playerProfile, k -> new HashSet<>());
 
             final MovingObjectPosition mop = BlockUtils.getTargetBlock(player.worldObj, player, true);
-            final Entity ent = getPointedEntity(player.worldObj, player, 10.0);
+            final Entity ent = getPointedEntity(player.worldObj, player, 10.0, smeltedIds);
             final Vec3 v = player.getLookVec();
             double tx = player.posX + v.xCoord * 10.0;
             double ty = player.posY + v.yCoord * 10.0;
@@ -172,13 +180,42 @@ public class ItemFocusLiquefaction extends ItemFocusBasic {
                     ent.attackEntityFrom(DamageSource.inFire, 1.0f + 0.5f * wand.getFocusPotency(stack));
                 }
             } else if (resultItem != null) {
-                final int quantity = ((EntityItem) ent).getEntityItem().stackSize;
-                if (wand.consumeAllVis(stack, player, this.getVisCost(stack), true, true)) {
-                    ThaumicHorizons.proxy
-                            .smeltFX(ent.posX - 0.5, ent.posY, ent.posZ - 0.5, player.worldObj, 5 * quantity, false);
+                final EntityItem itemEntity = (EntityItem) ent;
+                final int quantity = itemEntity.getEntityItem().stackSize;
+                if (player.worldObj.isRemote) {
+                    if (wand.consumeAllVis(stack, player, this.getVisCost(stack), false, true)) {
+                        ThaumicHorizons.proxy.smeltFX(
+                                ent.posX - 0.5,
+                                ent.posY,
+                                ent.posZ - 0.5,
+                                player.worldObj,
+                                5 * quantity,
+                                false);
+                        smeltedIds.add(itemEntity.getEntityId());
+                    }
+                } else if (wand.consumeAllVis(stack, player, this.getVisCost(stack), true, true)) {
+                    final int totalOutput = resultItem.stackSize * quantity;
+                    final int maxStack = Math.max(1, resultItem.getMaxStackSize());
+                    resultItem.stackSize = Math.min(totalOutput, maxStack);
+                    itemEntity.setEntityItemStack(resultItem);
+                    smeltedIds.add(itemEntity.getEntityId());
 
-                    resultItem.stackSize = quantity;
-                    ((EntityItem) ent).setEntityItemStack(resultItem);
+                    int remaining = totalOutput - resultItem.stackSize;
+                    while (remaining > 0) {
+                        final int dropSize = Math.min(remaining, maxStack);
+                        remaining -= dropSize;
+                        final ItemStack extra = resultItem.copy();
+                        extra.stackSize = dropSize;
+                        final EntityItem extraEntity = new EntityItem(
+                                player.worldObj,
+                                ent.posX,
+                                ent.posY,
+                                ent.posZ,
+                                extra);
+                        extraEntity.delayBeforeCanPickup = 10;
+                        player.worldObj.spawnEntityInWorld(extraEntity);
+                        smeltedIds.add(extraEntity.getEntityId());
+                    }
                 }
             } else if (mop != null && mop.typeOfHit == MovingObjectPosition.MovingObjectType.BLOCK) {
                 final Block block = player.worldObj.getBlock(mop.blockX, mop.blockY, mop.blockZ);
@@ -255,7 +292,9 @@ public class ItemFocusLiquefaction extends ItemFocusBasic {
         }
     }
 
-    public void onPlayerStoppedUsing(final ItemStack stack, final World world, final EntityPlayer p, final int count) {
+    @Override
+    public void onPlayerStoppedUsingFocus(final ItemStack stack, final World world, final EntityPlayer p,
+            final int count) {
         String pp = "SP|" + p.getCommandSenderName();
         if (!p.worldObj.isRemote) {
             pp = "MP|" + p.getCommandSenderName();
@@ -270,6 +309,7 @@ public class ItemFocusLiquefaction extends ItemFocusBasic {
         ItemFocusLiquefaction.lastY.put(pp, Integer.MAX_VALUE);
         ItemFocusLiquefaction.lastZ.put(pp, Integer.MAX_VALUE);
         ItemFocusLiquefaction.breakcount.put(pp, 0.0f);
+        ItemFocusLiquefaction.smeltedEntities.remove(pp);
     }
 
     @Override
@@ -337,6 +377,11 @@ public class ItemFocusLiquefaction extends ItemFocusBasic {
     }
 
     public static Entity getPointedEntity(final World world, final EntityLivingBase entityplayer, final double range) {
+        return getPointedEntity(world, entityplayer, range, null);
+    }
+
+    private static Entity getPointedEntity(final World world, final EntityLivingBase entityplayer, final double range,
+            final Set<Integer> ignoredEntityIds) {
         Entity pointedEntity = null;
         final Vec3 vec3d = Vec3.createVectorHelper(
                 entityplayer.posX,
@@ -352,6 +397,16 @@ public class ItemFocusLiquefaction extends ItemFocusBasic {
         double d2 = 0.0;
         for (Object o : list) {
             final Entity entity = (Entity) o;
+            if (entity instanceof EntityItem itemEntity) {
+                if (ignoredEntityIds != null && ignoredEntityIds.contains(entity.getEntityId())) {
+                    continue;
+                }
+                final ItemStack itemStack = itemEntity.getEntityItem();
+                if (itemStack == null || itemStack.stackSize <= 0
+                        || FurnaceRecipes.smelting().getSmeltingResult(itemStack) == null) {
+                    continue;
+                }
+            }
             if (world.rayTraceBlocks(
                     Vec3.createVectorHelper(
                             entityplayer.posX,
@@ -359,7 +414,8 @@ public class ItemFocusLiquefaction extends ItemFocusBasic {
                             entityplayer.posZ),
                     Vec3.createVectorHelper(entity.posX, entity.posY + entity.getEyeHeight(), entity.posZ),
                     false) == null) {
-                final float f2 = Math.max(0.8f, entity.getCollisionBorderSize());
+                final float f2 = (entity instanceof EntityItem) ? 0.35f
+                        : Math.max(0.8f, entity.getCollisionBorderSize());
                 final AxisAlignedBB axisalignedbb = entity.boundingBox.expand(f2, f2, f2);
                 final MovingObjectPosition movingobjectposition = axisalignedbb.calculateIntercept(vec3d, vec3d3);
                 if (axisalignedbb.isVecInside(vec3d)) {
@@ -416,8 +472,19 @@ public class ItemFocusLiquefaction extends ItemFocusBasic {
             } else if (meltable == 3) {
                 p.worldObj.setBlock(x, y, z, Blocks.dirt, 0, 3);
             } else if (meltable == 4) {
-                Blocks.tnt.onBlockDestroyedByPlayer(p.worldObj, x, y, z, 1);
-                p.worldObj.setBlockToAir(x, y, z);
+                final int entityCountBefore = p.worldObj.loadedEntityList.size();
+                bi.onBlockDestroyedByPlayer(p.worldObj, x, y, z, 1);
+                if (p.worldObj.loadedEntityList.size() == entityCountBefore && p.worldObj.getBlock(x, y, z) == bi) {
+                    bi.onBlockDestroyedByExplosion(
+                            p.worldObj,
+                            x,
+                            y,
+                            z,
+                            new Explosion(p.worldObj, p, x + 0.5, y + 0.5, z + 0.5, 0.0f));
+                }
+                if (p.worldObj.getBlock(x, y, z) == bi) {
+                    p.worldObj.setBlockToAir(x, y, z);
+                }
             } else if (meltable == 6) {
                 p.worldObj.setBlock(x, y, z, Blocks.lava, 0, 3);
             }
@@ -447,6 +514,12 @@ public class ItemFocusLiquefaction extends ItemFocusBasic {
             if (result.getItem() instanceof ItemBlock) {
                 p.worldObj.setBlock(x, y, z, Block.getBlockFromItem(result.getItem()));
                 p.worldObj.setBlockMetadataWithNotify(x, y, z, result.getItemDamage(), 3);
+                if (result.stackSize > 1) {
+                    final ItemStack extra = result.copy();
+                    extra.stackSize = result.stackSize - 1;
+                    final EntityItem extraItem = new EntityItem(p.worldObj, x + 0.5f, y + 0.5f, z + 0.5f, extra);
+                    p.worldObj.spawnEntityInWorld(extraItem);
+                }
             } else {
                 p.worldObj.setBlockToAir(x, y, z);
                 final EntityItem theItem = new EntityItem(p.worldObj, x + 0.5f, y + 0.5f, z + 0.5f);
@@ -484,5 +557,6 @@ public class ItemFocusLiquefaction extends ItemFocusBasic {
         ItemFocusLiquefaction.lastX = new HashMap<>();
         ItemFocusLiquefaction.lastY = new HashMap<>();
         ItemFocusLiquefaction.lastZ = new HashMap<>();
+        ItemFocusLiquefaction.smeltedEntities = new HashMap<>();
     }
 }
