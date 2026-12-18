@@ -92,7 +92,9 @@ public class TileVatSlaveRender extends TileEntitySpecialRenderer {
                             tco.yCoord - 1.0,
                             tco.zCoord + 0.5,
                             tco.sample);
+                    this.stack.hoverStart = 0.0f;
                 }
+                this.stack.age = Minecraft.getMinecraft().thePlayer.ticksExisted;
                 GL11.glTranslatef(
                         0.0f,
                         0.1f * (float) Math.cos(Math.toRadians(Minecraft.getMinecraft().thePlayer.ticksExisted)),
