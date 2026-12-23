@@ -145,7 +145,7 @@ public class TileVatConnector extends TileVatSlave implements IEssentiaTransport
     public int addEssentia(final Aspect aspect, final int amount, final ForgeDirection face) {
         final TileVat boss = this.getBoss(-1);
         if (boss != null) {
-            return boss.addEssentiaFromConnector(aspect, amount);
+            return boss.acceptEssentia(aspect, amount);
         }
         return 0;
     }

@@ -84,7 +84,7 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
     private static final int HEAL_ASPECT_COOLDOWN = 40;
     private static final int LIFE_ASPECT_COOLDOWN = 50;
     private static final int ESSENTIA_DRAW_INTERVAL = 5;
-    private static final int HEALING_SUCTION_CYCLE_CHECKS = 4;
+    private static final int HEALING_SUCTION_CYCLE_CHECKS = 20;
     private static final int EFFIGY_PROGRESS = 80;
     private static final int BLOOD_SAMPLE_INITIAL_PROGRESS = 40;
     private static final int INFUSER_SOUND_INTERVAL = 65;
@@ -424,11 +424,9 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
                 this.markDirty();
             }
         } else if (this.mode == 1) {
-            if ((this.sample == null || this.nutrients == null) && this.getEntityContained() == null) {
-                this.progress = 0;
-                this.mode = 0;
-                this.essentiaDemanded = new AspectList();
-                this.myEssentia = new AspectList();
+            if (this.getEntityContained() == null && (this.sample == null || this.nutrients == null
+                    || this.sample.getItem() == ThaumicHorizons.itemCorpseEffigy)) {
+                this.cancelIncubation();
                 return;
             }
             if (this.getEntityContained() == null && this.progress <= 0 && this.hasAllDemandedEssentia()) {
@@ -484,12 +482,7 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
             }
         } else if (this.mode == 3) {
             if (this.sample == null || this.sample.getItem() != ThaumicHorizons.itemCorpseEffigy) {
-                this.progress = 0;
-                this.mode = 0;
-                this.essentiaDemanded = new AspectList();
-                this.myEssentia = new AspectList();
-                this.worldObj.markBlockForUpdate(this.xCoord, this.yCoord, this.zCoord);
-                this.markDirty();
+                this.cancelIncubation();
                 return;
             }
             if (this.progress <= 0 && this.myEssentia.getAmount(Aspect.LIFE) >= 8
@@ -532,6 +525,16 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
             this.markDirty();
             this.worldObj.markBlockForUpdate(this.xCoord, this.yCoord, this.zCoord);
         }
+    }
+
+    private void cancelIncubation() {
+        this.mode = 0;
+        this.progress = 0;
+        this.currentlySucking = null;
+        this.essentiaDemanded = new AspectList();
+        this.myEssentia = new AspectList();
+        this.markDirty();
+        this.worldObj.markBlockForUpdate(this.xCoord, this.yCoord, this.zCoord);
     }
 
     private int getRemainingDemand(final Aspect asp) {
@@ -753,8 +756,8 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
         }
         this.recipePlayer = player.getCommandSenderName();
         this.instability = this.symmetry + this.recipeInstability;
-        this.currentlySucking = this.getFirstDemandedAspect();
         this.mode = 2;
+        this.currentlySucking = this.getFirstDemandedAspect();
         this.worldObj.playSoundEffect(this.xCoord, this.yCoord, this.zCoord, "thaumcraft:craftstart", 0.5f, 1.0f);
         this.worldObj.markBlockForUpdate(this.xCoord, this.yCoord, this.zCoord);
         this.markDirty();
@@ -1706,7 +1709,16 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
 
     public void setInventorySlotContents(final int slot, final ItemStack stack) {
         if (slot == 0) {
+            final ItemStack previous = this.sample;
             this.sample = stack;
+            // A direct slot swap never passes through an empty slot. Stack size alone does not affect the recipe.
+            if (this.mode == 1 && this.getEntityContained() == null
+                    && (previous == null || stack == null
+                            || !previous.isItemEqual(stack)
+                            || !ItemStack.areItemStackTagsEqual(previous, stack))) {
+                this.cancelIncubation();
+                return;
+            }
         } else {
             this.nutrients = stack;
         }
@@ -1784,7 +1796,7 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
         return (this.currentlySucking != null) ? 128 : 0;
     }
 
-    public int addEssentiaFromConnector(final Aspect aspect, final int amount) {
+    int acceptEssentia(final Aspect aspect, final int amount) {
         if (aspect == null || amount <= 0 || !this.doesContainerAccept(aspect)) {
             return 0;
         }
@@ -1795,7 +1807,7 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
         final int toAdd = Math.min(amount, needed);
         this.addToContainer(aspect, toAdd);
         this.suctionCycleTimer = 0;
-        if (this.mode == 2) {
+        if (this.mode != 0) {
             this.currentlySucking = this.getFirstDemandedAspect();
         }
         return toAdd;
@@ -1808,7 +1820,7 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
 
     @Override
     public int addEssentia(final Aspect aspect, final int amount, final ForgeDirection face) {
-        return this.canInputFrom(face) ? (amount - this.addToContainer(aspect, amount)) : 0;
+        return this.canInputFrom(face) ? this.acceptEssentia(aspect, amount) : 0;
     }
 
     @Override
