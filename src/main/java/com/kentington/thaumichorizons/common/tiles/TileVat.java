@@ -83,6 +83,8 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
     private static final int COUNT_DELAY = 10;
     private static final int HEAL_ASPECT_COOLDOWN = 40;
     private static final int LIFE_ASPECT_COOLDOWN = 50;
+    private static final int ESSENTIA_DRAW_INTERVAL = 5;
+    private static final int HEALING_SUCTION_CYCLE_CHECKS = 4;
     private static final int EFFIGY_PROGRESS = 80;
     private static final int BLOOD_SAMPLE_INITIAL_PROGRESS = 40;
     private static final int INFUSER_SOUND_INTERVAL = 65;
@@ -511,12 +513,15 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
             }
         }
         if (this.mode != 2 && this.needsEssentia()) {
-            if (this.worldObj.getTotalWorldTime() % 5 == 0) {
-                if (this.tryDrawAllEssentia()) {
-                    this.suctionCycleTimer = 0;
-                } else if (++this.suctionCycleTimer >= 4) {
-                    this.suctionCycleTimer = 0;
-                    ++this.suctionIndex;
+            if (this.worldObj.getTotalWorldTime() % ESSENTIA_DRAW_INTERVAL == 0) {
+                final boolean drew = this.tryDrawAllEssentia();
+                if (this.mode == 0) {
+                    if (drew) {
+                        this.suctionCycleTimer = 0;
+                    } else if (++this.suctionCycleTimer >= HEALING_SUCTION_CYCLE_CHECKS) {
+                        this.suctionCycleTimer = 0;
+                        ++this.suctionIndex;
+                    }
                 }
             }
         } else if (this.mode != 2) {
@@ -529,9 +534,17 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
         }
     }
 
+    private int getRemainingDemand(final Aspect asp) {
+        if (asp == null) {
+            return 0;
+        }
+        return this.mode == 2 ? this.essentiaDemanded.getAmount(asp)
+                : this.essentiaDemanded.getAmount(asp) - this.myEssentia.getAmount(asp);
+    }
+
     private Aspect getFirstDemandedAspect() {
         for (final Aspect asp : this.essentiaDemanded.getAspects()) {
-            if (asp != null && this.essentiaDemanded.getAmount(asp) > 0) {
+            if (this.getRemainingDemand(asp) > 0) {
                 return asp;
             }
         }
@@ -539,15 +552,7 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
     }
 
     private boolean hasAllDemandedEssentia() {
-        if (this.essentiaDemanded.size() == 0) {
-            return false;
-        }
-        for (final Aspect asp : this.essentiaDemanded.getAspects()) {
-            if (asp != null && this.myEssentia.getAmount(asp) < this.essentiaDemanded.getAmount(asp)) {
-                return false;
-            }
-        }
-        return true;
+        return this.essentiaDemanded.size() > 0 && this.getFirstDemandedAspect() == null;
     }
 
     boolean needsEssentia() {
@@ -555,19 +560,32 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
         if (this.progress > 0) {
             return false;
         }
-        final ArrayList<Aspect> needed = new ArrayList<>();
-        for (final Aspect asp : this.essentiaDemanded.getAspects()) {
-            if (asp != null && this.myEssentia.getAmount(asp) < this.essentiaDemanded.getAmount(asp)) {
-                needed.add(asp);
+        if (this.mode != 0) {
+            this.suctionIndex = 0;
+            this.suctionCycleTimer = 0;
+            this.currentlySucking = this.getFirstDemandedAspect();
+            return this.currentlySucking != null;
+        }
+        final Aspect[] aspects = this.essentiaDemanded.getAspects();
+        int count = 0;
+        for (final Aspect asp : aspects) {
+            if (this.getRemainingDemand(asp) > 0) {
+                ++count;
             }
         }
-        if (needed.isEmpty()) {
+        if (count == 0) {
             this.suctionIndex = 0;
             return false;
         }
-        this.suctionIndex %= needed.size();
-        this.currentlySucking = needed.get(this.suctionIndex);
-        return true;
+        this.suctionIndex %= count;
+        int idx = 0;
+        for (final Aspect asp : aspects) {
+            if (this.getRemainingDemand(asp) > 0 && idx++ == this.suctionIndex) {
+                this.currentlySucking = asp;
+                return true;
+            }
+        }
+        return false;
     }
 
     boolean tryDrawAllEssentia() {
@@ -602,8 +620,7 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
                         && ic.getSuctionAmount(dir.getOpposite()) < this.getSuctionAmount(null)
                         && this.getSuctionAmount(null) >= ic.getMinimumSuction()) {
                     for (final Aspect asp : this.essentiaDemanded.getAspects()) {
-                        if (asp != null && (this.mode == 2 ? this.essentiaDemanded.getAmount(asp) > 0
-                                : this.myEssentia.getAmount(asp) < this.essentiaDemanded.getAmount(asp))) {
+                        if (this.getRemainingDemand(asp) > 0) {
                             final int ess = ic.takeEssentia(asp, 1, dir.getOpposite());
                             if (ess > 0) {
                                 this.addToContainer(asp, ess);
@@ -1771,13 +1788,13 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
         if (aspect == null || amount <= 0 || !this.doesContainerAccept(aspect)) {
             return 0;
         }
-        final int needed = this.mode == 2 ? this.essentiaDemanded.getAmount(aspect)
-                : this.essentiaDemanded.getAmount(aspect) - this.myEssentia.getAmount(aspect);
+        final int needed = this.getRemainingDemand(aspect);
         if (needed <= 0) {
             return 0;
         }
         final int toAdd = Math.min(amount, needed);
         this.addToContainer(aspect, toAdd);
+        this.suctionCycleTimer = 0;
         if (this.mode == 2) {
             this.currentlySucking = this.getFirstDemandedAspect();
         }
