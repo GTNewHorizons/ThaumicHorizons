@@ -81,8 +81,8 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
     // Timers and progress values (in ticks)
     private static final int CLONE_PROGRESS = 800;
     private static final int COUNT_DELAY = 10;
-    private static final int HEAL_ASPECT_COOLDOWN = 40;
-    private static final int LIFE_ASPECT_COOLDOWN = 50;
+    private static final int STRONG_HEAL_COOLDOWN = 40;
+    private static final int TREATMENT_COOLDOWN = 50;
     private static final int ESSENTIA_DRAW_INTERVAL = 5;
     private static final int HEALING_SUCTION_CYCLE_CHECKS = 20;
     private static final int EFFIGY_PROGRESS = 80;
@@ -310,89 +310,7 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
         if (this.mode == 0) {
             this.essentiaDemanded = new AspectList();
             if (this.getEntityContained() != null) {
-                if (this.getEntityContained().getHealth() < this.getEntityContained().getMaxHealth()) {
-                    if (this.getEntityContained().getCreatureAttribute() != EnumCreatureAttribute.UNDEAD) {
-                        if (this.myEssentia.getAmount(Aspect.HEAL) > 0 && this.progress <= 0) {
-                            this.getEntityContained().heal(STRONG_HEAL_AMOUNT);
-                            this.myEssentia.remove(Aspect.HEAL, 1);
-                            this.markDirty();
-                            this.worldObj.markBlockForUpdate(this.xCoord, this.yCoord, this.zCoord);
-                            this.progress += HEAL_ASPECT_COOLDOWN;
-                        }
-                        if (this.getEntityContained().getHealth() < this.getEntityContained().getMaxHealth()
-                                && this.essentiaDemanded.getAmount(Aspect.HEAL) < 1) {
-                            this.essentiaDemanded.add(Aspect.HEAL, 1);
-                        }
-                        if (this.myEssentia.getAmount(Aspect.LIFE) > 0 && this.progress <= 0) {
-                            this.getEntityContained().heal(WEAK_HEAL_AMOUNT);
-                            this.myEssentia.remove(Aspect.LIFE, 1);
-                            this.markDirty();
-                            this.worldObj.markBlockForUpdate(this.xCoord, this.yCoord, this.zCoord);
-                            this.progress += LIFE_ASPECT_COOLDOWN;
-                        }
-                        if (this.getEntityContained().getHealth() < this.getEntityContained().getMaxHealth()
-                                && this.essentiaDemanded.getAmount(Aspect.LIFE) < 1) {
-                            this.essentiaDemanded.add(Aspect.LIFE, 1);
-                        }
-                    } else {
-                        if (this.myEssentia.getAmount(Aspect.UNDEAD) > 0 && this.progress <= 0) {
-                            this.getEntityContained().heal(STRONG_HEAL_AMOUNT);
-                            this.myEssentia.remove(Aspect.UNDEAD, 1);
-                            this.markDirty();
-                            this.worldObj.markBlockForUpdate(this.xCoord, this.yCoord, this.zCoord);
-                            this.progress += HEAL_ASPECT_COOLDOWN;
-                        }
-                        if (this.getEntityContained().getHealth() < this.getEntityContained().getMaxHealth()
-                                && this.essentiaDemanded.getAmount(Aspect.UNDEAD) < 1) {
-                            this.essentiaDemanded.add(Aspect.UNDEAD, 1);
-                        }
-                        if (this.myEssentia.getAmount(Aspect.DEATH) > 0 && this.progress <= 0) {
-                            this.getEntityContained().heal(WEAK_HEAL_AMOUNT);
-                            this.myEssentia.remove(Aspect.DEATH, 1);
-                            this.markDirty();
-                            this.worldObj.markBlockForUpdate(this.xCoord, this.yCoord, this.zCoord);
-                            this.progress += LIFE_ASPECT_COOLDOWN;
-                        }
-                        if (this.getEntityContained().getHealth() < this.getEntityContained().getMaxHealth()
-                                && this.essentiaDemanded.getAmount(Aspect.DEATH) < 1) {
-                            this.essentiaDemanded.add(Aspect.DEATH, 1);
-                        }
-                    }
-                }
-                if (this.hasNegativeEffect(this.getEntityContained())) {
-                    if (this.getEntityContained().getCreatureAttribute() != EnumCreatureAttribute.UNDEAD) {
-                        if (this.myEssentia.getAmount(Aspect.HEAL) > 0 && this.progress <= 0) {
-                            this.removeNegativeEffects(this.getEntityContained());
-                            this.myEssentia.remove(Aspect.HEAL, 1);
-                            this.markDirty();
-                            this.worldObj.markBlockForUpdate(this.xCoord, this.yCoord, this.zCoord);
-                            this.progress += 50;
-                        } else if (this.essentiaDemanded.getAmount(Aspect.HEAL) < 1) {
-                            this.essentiaDemanded.add(Aspect.HEAL, 1);
-                        }
-                    } else if (this.myEssentia.getAmount(Aspect.UNDEAD) > 0 && this.progress <= 0) {
-                        this.removeNegativeEffects(this.getEntityContained());
-                        this.myEssentia.remove(Aspect.UNDEAD, 1);
-                        this.markDirty();
-                        this.worldObj.markBlockForUpdate(this.xCoord, this.yCoord, this.zCoord);
-                        this.progress += 50;
-                    } else if (this.essentiaDemanded.getAmount(Aspect.UNDEAD) < 1) {
-                        this.essentiaDemanded.add(Aspect.UNDEAD, 1);
-                    }
-                }
-                if (this.getEntityContained() instanceof EntityPlayer
-                        && ((EntityPlayer) this.getEntityContained()).getFoodStats().needFood()) {
-                    if (this.myEssentia.getAmount(Aspect.HUNGER) > 0 && this.progress <= 0) {
-                        ((EntityPlayer) this.getEntityContained()).getFoodStats().addStats(4, 2.0f);
-                        this.markDirty();
-                        this.worldObj.markBlockForUpdate(this.xCoord, this.yCoord, this.zCoord);
-                        this.progress += 50;
-                    }
-                    if (((EntityPlayer) this.getEntityContained()).getFoodStats().needFood()
-                            && this.essentiaDemanded.getAmount(Aspect.HUNGER) < 1) {
-                        this.essentiaDemanded.add(Aspect.HUNGER, 1);
-                    }
-                }
+                this.treatPatient(this.getEntityContained());
             } else if (this.sample != null && this.sample.getItem() == ThaumicHorizons.itemCorpseEffigy) {
                 this.mode = 3;
                 this.essentiaDemanded = new AspectList().add(Aspect.LIFE, EFFIGY_ESSENTIA_AMOUNT)
@@ -525,6 +443,48 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
             this.markDirty();
             this.worldObj.markBlockForUpdate(this.xCoord, this.yCoord, this.zCoord);
         }
+    }
+
+    private void treatPatient(final EntityLivingBase patient) {
+        final boolean undead = patient.getCreatureAttribute() == EnumCreatureAttribute.UNDEAD;
+        final Aspect strong = undead ? Aspect.UNDEAD : Aspect.HEAL;
+        final Aspect weak = undead ? Aspect.DEATH : Aspect.LIFE;
+
+        // Cure first so ongoing damage cannot spend every dose on healing.
+        if (this.hasNegativeEffect(patient)) {
+            if (this.consumeForTreatment(strong, TREATMENT_COOLDOWN)) {
+                this.removeNegativeEffects(patient);
+            } else {
+                this.essentiaDemanded.add(strong, 1);
+            }
+        }
+        if (patient.getHealth() < patient.getMaxHealth()) {
+            if (this.consumeForTreatment(strong, STRONG_HEAL_COOLDOWN)) {
+                patient.heal(STRONG_HEAL_AMOUNT);
+            } else if (this.consumeForTreatment(weak, TREATMENT_COOLDOWN)) {
+                patient.heal(WEAK_HEAL_AMOUNT);
+            }
+            if (patient.getHealth() < patient.getMaxHealth()) {
+                this.essentiaDemanded.merge(strong, 1).add(weak, 1);
+            }
+        }
+        if (patient instanceof final EntityPlayer player && player.getFoodStats().needFood()) {
+            if (this.consumeForTreatment(Aspect.HUNGER, TREATMENT_COOLDOWN)) {
+                player.getFoodStats().addStats(4, 2.0f);
+            }
+            if (player.getFoodStats().needFood()) {
+                this.essentiaDemanded.add(Aspect.HUNGER, 1);
+            }
+        }
+    }
+
+    private boolean consumeForTreatment(final Aspect aspect, final int cooldown) {
+        if (this.progress > 0 || this.myEssentia.getAmount(aspect) < 1) {
+            return false;
+        }
+        this.myEssentia.remove(aspect, 1);
+        this.progress = cooldown;
+        return true;
     }
 
     private void cancelIncubation() {
@@ -663,7 +623,6 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
         ent.removePotionEffect(Potion.digSlowdown.id);
         ent.removePotionEffect(Potion.hunger.id);
         ent.removePotionEffect(Potion.moveSlowdown.id);
-        ent.removePotionEffect(Potion.hunger.id);
         ent.removePotionEffect(Potion.poison.id);
         ent.removePotionEffect(Potion.weakness.id);
         ent.removePotionEffect(Potion.wither.id);
@@ -1920,6 +1879,8 @@ public class TileVat extends TileThaumcraft implements IAspectContainer, IEssent
 
     public void setEntityContained(final EntityLivingBase newEntity) {
         this.entityContained = newEntity;
+        this.suctionIndex = 0;
+        this.suctionCycleTimer = 0;
         if (this.entityContained != null) {
             this.entityContained
                     .setLocationAndAngles(this.xCoord + 0.5, this.yCoord - 1.75, this.zCoord + 0.5, 0.0f, 0.0f);
