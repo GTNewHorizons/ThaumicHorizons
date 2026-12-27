@@ -667,7 +667,8 @@ public class EntityGolemTH extends EntityGolemBase {
             this.healing = 5;
             final String decor = this.getGolemDecoration();
             final int bonus = decor == null ? 0 : (decor.contains("H") ? 5 : 0);
-            this.getEntityAttribute(SharedMonsterAttributes.maxHealth).setBaseValue(this.type.health + bonus);
+            this.getEntityAttribute(SharedMonsterAttributes.maxHealth)
+                    .setBaseValue(this.getGolemTHType().health + bonus);
         } else if (par1 == 6) {
             this.leftArm = 5;
         } else if (par1 == 8) {
