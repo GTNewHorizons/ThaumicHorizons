@@ -88,6 +88,7 @@ public class PocketPlaneData {
         Chunk chunk = server.theChunkProviderServer.loadChunk(x >> 4, z >> 4);
         chunk.func_150807_a(x & 15, y, z & 15, blockIn, metadataIn);
         chunk.setChunkModified();
+        StructureObserverCompat.notifyBlockChanged(world, x, y, z);
     }
 
     // TODO: Make pocket planes generate chunk-by-chunk using normal chunk generation
