@@ -475,7 +475,7 @@ public class ItemFocusLiquefaction extends ItemFocusBasic {
                 final int entityCountBefore = p.worldObj.loadedEntityList.size();
                 bi.onBlockDestroyedByPlayer(p.worldObj, x, y, z, 1);
                 if (p.worldObj.loadedEntityList.size() == entityCountBefore && p.worldObj.getBlock(x, y, z) == bi) {
-                    bi.onBlockDestroyedByExplosion(
+                    bi.onBlockExploded(
                             p.worldObj,
                             x,
                             y,
